@@ -99,6 +99,75 @@ JOIN ITEM_INFO C ON T.ITEM_ID = C.ITEM_ID           -- 자식 역할
 
 **조건 확인만 필요하고 결과에 안 낼 거면** JOIN 대신 서브쿼리/EXISTS로 대체 가능 — 둘 다 결과는 같고, "출력에 그 역할의 컬럼이 실제로 필요한가"로 선택하면 된다.
 
+## CASE WHEN — SQL의 조건분기 (if-elif-else와 동일)
+
+| 문법 | 의미 |
+| --- | --- |
+| `CASE WHEN 조건1 THEN 값1 WHEN 조건2 THEN 값2 ELSE 값3 END` | 위에서부터 순서대로 검사, 처음 참인 조건에서 멈춤 |
+
+**주의**: 좁은 조건을 먼저 써야 한다(넓은 조건이 먼저면 뒤 조건은 영영 안 걸림). NULL 체크는 날짜/숫자 비교보다 반드시 먼저 와야 한다 — NULL과의 비교는 전부 UNKNOWN이 되어 조건이 성립하지 않기 때문.
+
+## 비트 연산 (`&`) — 여러 속성을 숫자 하나에 압축
+
+코드값이 2의 제곱수(1, 2, 4, 8, 16...)로 설계된 경우, 숫자를 더하면 "겹치지 않는 자리"에 각 속성이 저장된다. `값 & 특정코드 != 0`으로 "그 속성을 가지고 있는지"를 확인할 수 있다.
+
+예: Python=1, C++=4, Java=16일 때 Python+Java 보유자는 17(1+16) → `17 & 1 != 0`(참), `17 & 16 != 0`(참), `17 & 4 != 0`(거짓).
+
+## 윈도우 함수 — `RANK() OVER (ORDER BY 컬럼)`
+
+| | ORDER BY 단독(쿼리 끝) | OVER(ORDER BY ...) |
+| --- | --- | --- |
+| 역할 | 화면에 보여줄 순서만 정함 | 각 행마다 계산 가능한 숫자(등수)를 만들어냄 |
+
+등수를 전체 개수로 나누면 퍼센타일 분류(상위 25% 등)에 쓸 수 있다. 전체 개수는 `(SELECT COUNT(*) FROM 테이블)`처럼 스칼라 서브쿼리로 끼워넣는다(바로 COUNT(*)를 섞으면 집계 충돌 발생).
+
+## 정렬 기준이 필요한 집계함수 — `WITHIN GROUP (ORDER BY ...)`
+
+`JOIN`에 `ON`이 필수이듯, 아래 함수들은 "무슨 순서로 줄 세울지"를 알려줘야만 계산할 수 있어서 `WITHIN GROUP`이 문법적으로 필수다.
+
+| 함수 | 의미 |
+| --- | --- |
+| `PERCENTILE_CONT(비율) WITHIN GROUP (ORDER BY 컬럼)` | 백분위수/중앙값, 두 값을 보간(평균)해서 새 값을 만듦 |
+| `PERCENTILE_DISC(비율) WITHIN GROUP (ORDER BY 컬럼)` | 위와 같지만 보간 없이 실제 존재하는 값 중 하나를 그대로 반환 — `date`처럼 보간 불가능한 타입에 필요 |
+| `MODE() WITHIN GROUP (ORDER BY 컬럼)` | 최빈값 |
+
+**주의**: `PERCENTILE_CONT`를 `date` 컬럼에 쓰면 에러(보간 결과를 담을 "시각" 칸이 없어서) — 이럴 땐 `PERCENTILE_DISC`로 교체.
+
+## FLOOR() 구간 버킷팅
+
+`FLOOR()`는 나눗셈과 무관한 범용 "내림" 함수다(`FLOOR(7.8)=7`). `FLOOR(PRICE/10000)*10000`처럼 나눗셈과 조합하면 "만원 단위 구간 묶기"가 된다 — 나눗셈이 소수를 만들고, FLOOR가 그걸 구간 최소값으로 내림.
+
+## `COUNT(*) FILTER (WHERE 조건)` — 조건부 개수 세기
+
+한 SELECT 안에서 서로 다른 조건의 개수를 여러 개 뽑고 싶을 때 `CASE WHEN`보다 간결하다.
+
+```sql
+SELECT
+  COUNT(*) AS total,
+  COUNT(*) FILTER (WHERE amount <= 0) AS non_positive_count
+FROM transactions;
+```
+
+## 빈 구간(결측 기간) 탐지 — `generate_series` + LEFT JOIN + IS NULL
+
+`GROUP BY`는 **실제 존재하는 행에만** 그룹을 만든다 — 거래가 0건인 달은 GROUP BY 결과에서 그냥 사라진다(결측으로 보이지 않고 조용히 숨음). `MIN`/`MAX`로 확인한 날짜범위도 양 끝만 확인할 뿐 중간 결측은 못 잡는다.
+
+해결책: PostgreSQL의 `generate_series(시작, 끝, 간격)`로 "있어야 할 모든 달"을 먼저 만든 뒤, 실제 데이터와 LEFT JOIN + IS NULL로 "매칭 안 된 달 = 완전히 빈 달"을 찾는다.
+
+빠른 대안: 실제 행 개수와 "기대 개월 수"(예: 3년치면 35~36개월)가 일치하면 빈 달이 없다고 간접 확인 가능.
+
+## MySQL vs PostgreSQL — 날짜 함수 차이
+
+둘 다 RDBMS고 핵심 문법(SELECT/JOIN/GROUP BY/HAVING)은 90% 동일하지만, 날짜 함수 등 일부가 다르다.
+
+| MySQL | PostgreSQL |
+| --- | --- |
+| `YEAR(날짜)`, `MONTH(날짜)` | `EXTRACT(YEAR FROM 날짜)`, `EXTRACT(MONTH FROM 날짜)` (QUARTER도 가능) |
+
+## LEFT JOIN 이후 "매칭 안 됨" 판정 — 어떤 컬럼으로 체크해야 안전한가
+
+LEFT JOIN 뒤 `WHERE 오른쪽.컬럼 IS NULL`로 매칭 안 된 행을 찾을 때, 반드시 **Nullable: FALSE인 컬럼**(JOIN 키나 원래 NOT NULL인 컬럼)으로 체크해야 한다. Nullable: TRUE인 컬럼(예: 이름)으로 체크하면 "원래도 NULL인 진짜 매칭 행"과 "매칭 자체가 안 된 행"이 섞여버린다.
+
 ## 흔한 실수 노트
 
 - **ORDER BY에 원본 컬럼 쓰기**: `GROUP BY` 뒤에 `ORDER BY F.TOTAL_ORDER`처럼 집계되기 전의 원본 열을 써서 우연히 맞았던 경험. 안전하게는 집계함수의 별명(`ORDER BY TOTAL_ORDER`)을 써야 함.
