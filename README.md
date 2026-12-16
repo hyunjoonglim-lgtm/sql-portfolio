@@ -19,10 +19,13 @@
 ### 3. 계층구조(조직도·카테고리 트리) 조회 — [`sql/07-self-join.sql`](sql/07-self-join.sql)
 부모-자식 관계만 담긴 테이블에, 같은 속성 테이블을 "부모 확인용"과 "자식 출력용"으로 서로 다른 별칭으로 두 번 JOIN해서 계층 데이터를 풀어내는 패턴입니다.
 
+### 4. 실전 공공데이터 분석 + 개인 프로젝트 검증 — [`sql/11-cte-window-pivot-realdata.sql`](sql/11-cte-window-pivot-realdata.sql) · [`python/06-realdata-cleaning-and-verification.py`](python/06-realdata-cleaning-and-verification.py)
+경기도 군포시 접객업소현황(공공데이터, 3,092건)으로 "불러오기 → 정제 → 기본집계 → CTE → 윈도우함수(RANK/LAG) → 피벗"까지 하나의 사이클을 SQL+pandas 병행으로 돌렸습니다. 과정에서 주소 문자열 파싱 버그(상호명에 "(주)"가 포함돼 괄호가 2번 나오는 주소에서 고정 인덱스가 깨짐)를 발견·수정했고, 날짜 공백구간에서 `LAG()`가 "전년"이 아니라 "가장 최근 이전 기록"을 가져오는 함정도 찾아냈습니다. 마지막으로, AI로 만든 개인 프로젝트("당동 노포 탐방" Claude Artifact 앱)가 실제로 쓰는 필터 조건(당동 소재+일반음식점+인허가 20년 이상)을 같은 데이터에서 코드로 재현해 126건이 정확히 일치하는 것까지 확인했습니다 — "AI가 만든 걸 쓰기만 한 것"이 아니라 그 데이터 로직을 직접 검증했다는 근거입니다.
+
 ## 학습 로드맵
 
-- **SQL**: 1주 SELECT/WHERE/ORDER BY → 2주 GROUP BY/집계함수 → 3주 JOIN → 4주 포트폴리오 정리를 한 사이클로 반복하며 쌓아왔고, 지금은 CTE·윈도우함수·실전 데이터 분석(가계부 DB 품질점검 등)으로 넘어가는 중입니다.
-- **Python**: 기초 문법(연산자/조건문/반복문/리스트/문자열/함수)을 프로그래머스 "코딩테스트 입문" 문제로 다지는 중이며, 이후 pandas로 SQL과 함께 데이터 가공을 연습할 예정입니다.
+- **SQL**: 1주 SELECT/WHERE/ORDER BY → 2주 GROUP BY/집계함수 → 3주 JOIN → 4주 포트폴리오 정리를 한 사이클로 반복하며 기초를 다졌고, 이후 CTE·윈도우함수(RANK/LAG)·피벗까지 실전 공공데이터로 확장했습니다. 지금은 데이터셋을 바꿔가며 "불러오기 → 정제 → SQL+Python 기본~심화 → 포트폴리오 반영 → 회고"를 한 사이클로 반복하는 방식으로 공부 중입니다.
+- **Python**: 기초 문법(연산자/조건문/반복문/리스트/문자열/함수)을 프로그래머스 "코딩테스트 입문" 문제로 다졌고, 이후 pandas(결측치/중복 점검, 날짜 타입 변환, 문자열 파싱, groupby/rank/shift/pivot_table)로 SQL과 같은 질문을 교차검증하며 실전 데이터를 다루는 중입니다.
 
 ## 폴더 구성
 
@@ -40,6 +43,7 @@
 | [`sql/08-case-when-bitwise-window.sql`](sql/08-case-when-bitwise-window.sql) | CASE WHEN 조건분기, 비트연산, RANK() 윈도우함수 |
 | [`sql/09-advanced-aggregates.sql`](sql/09-advanced-aggregates.sql) | FLOOR 버킷팅, COUNT(*) FILTER, WITHIN GROUP(PERCENTILE/MODE) |
 | [`sql/10-data-quality-case-study.sql`](sql/10-data-quality-case-study.sql) | 가계부 데이터 품질점검 케이스 스터디(결측구간 탐지 등, 가상데이터) |
+| [`sql/11-cte-window-pivot-realdata.sql`](sql/11-cte-window-pivot-realdata.sql) | CTE, 윈도우함수(RANK/LAG), 피벗(CASE WHEN+SUM) — 공공데이터(군포시 접객업소현황) 실전 분석 |
 | [`notes/concepts.md`](notes/concepts.md) | SQL 개념 정리 노트 (헷갈렸던 부분·실수 기록 포함) |
 
 ### Python
@@ -51,6 +55,7 @@
 | [`python/03-lists-and-slicing.py`](python/03-lists-and-slicing.py) | 인덱싱(음수 포함), 슬라이싱, 정렬/집계 |
 | [`python/04-strings.py`](python/04-strings.py) | 문자열 순회, 반복, 이어붙이기 |
 | [`python/05-functions-and-loops.py`](python/05-functions-and-loops.py) | math.gcd, range, 누적 카운터 |
+| [`python/06-realdata-cleaning-and-verification.py`](python/06-realdata-cleaning-and-verification.py) | pandas 데이터 정제(결측치/중복/타입변환), 문자열 파싱, groupby+rank/shift/pivot_table — 공공데이터 실전 분석 및 개인 프로젝트 검증 |
 | [`python/notes/concepts.md`](python/notes/concepts.md) | Python 개념 정리 노트 |
 
 ## 회계 실무와의 연결
@@ -59,4 +64,4 @@
 - **LEFT JOIN + IS NULL** — "세금계산서는 있는데 매입장엔 없는 거래"처럼, 한쪽에만 있고 다른 쪽엔 없는 데이터를 찾아내는 데 씁니다. 같은 원리로 가계부 데이터의 "거래가 0건인 달"도 찾아낼 수 있습니다.
 - **외래키** — 매입장의 거래처코드가 거래처 마스터의 거래처코드를 가리키는 것과 같은 구조입니다.
 
-모든 예시 데이터는 프로그래머스 문제에서 제공한 공개 샘플 데이터이거나, 실제 가계부 데이터를 가상으로 재구성한 것이며, 실제 회사 데이터나 개인 금융 데이터는 포함되어 있지 않습니다.
+모든 예시 데이터는 프로그래머스 문제에서 제공한 공개 샘플 데이터이거나, 공공데이터포털(data.go.kr)의 공개 데이터이거나, 실제 가계부 데이터를 가상으로 재구성한 것이며, 실제 회사 데이터나 개인 금융 데이터는 포함되어 있지 않습니다.
