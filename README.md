@@ -19,11 +19,16 @@ SQL과 Python을 실전 공공데이터로 독학하며 쌓아가는 연습 기�
 
 공공데이터(3,092건)로 CTE·윈도우함수(RANK/LAG)·피벗을 실습하고, AI로 만든 개인 프로젝트("당동 노포 탐방")가 실제로 쓰는 필터 로직을 코드로 재현해 126건이 정확히 일치하는 것까지 검증했습니다. 자세한 내용은 [사이클 1 README](cycles/01-gunpo-restaurants/README.md)에 정리했습니다.
 
+### 사이클 2 — 당동 노포 + 전국 백년가게 인증리스트 ([`cycles/02-dangdong-baekyeon/`](cycles/02-dangdong-baekyeon/))
+
+처음으로 서로 다른 두 공공데이터를 JOIN으로 연결해, 이름만으로 매칭하면 다른 지역 동명 가게가 섞여 들어오는 함정을 직접 발견·해결했습니다. 그 결과 당동 126건 중 "군포식당"·"제일황소" 2곳이 정부 공식 "백년가게" 인증을 받았다는 걸 확인했습니다. 자세한 내용은 [사이클 2 README](cycles/02-dangdong-baekyeon/README.md)에 정리했습니다.
+
 ## 전체 사이클 목록
 
 | 사이클 | 데이터 | 핵심 개념 |
 | --- | --- | --- |
 | [01-gunpo-restaurants](cycles/01-gunpo-restaurants/) | 경기도 군포시 접객업소현황 (공공데이터) | CTE, 윈도우함수(RANK/LAG), 피벗, 개인 프로젝트 검증 |
+| [02-dangdong-baekyeon](cycles/02-dangdong-baekyeon/) | 당동 126건 + 전국 백년가게 인증리스트 (공공데이터) | JOIN(이름매칭 함정), 날짜 차이 계산, 그룹별 최솟값 행 |
 
 ## 기타
 
